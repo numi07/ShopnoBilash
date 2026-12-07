@@ -153,6 +153,7 @@
         <button onclick="switchTab('dash')" id="tab-dash" class="nav-btn active min-w-max md:w-full flex items-center p-2 md:p-3 rounded-lg text-sm md:text-base"><i class="fas fa-th-large mr-2 md:mr-3"></i> ড্যাশবোর্ড</button>
         <button onclick="switchTab('entry')" id="tab-entry" class="nav-btn min-w-max md:w-full flex items-center p-2 md:p-3 rounded-lg text-sm md:text-base"><i class="fas fa-user-plus mr-2 md:mr-3"></i> ভাড়াটিয়া এন্ট্রি</button>
         <button onclick="switchTab('invoice')" id="tab-invoice" class="nav-btn min-w-max md:w-full flex items-center p-2 md:p-3 rounded-lg text-sm md:text-base admin-only-tab"><i class="fas fa-file-invoice-dollar mr-2 md:mr-3"></i> ইনভয়েস তৈরি</button>
+        <button onclick="switchTab('rentHike')" id="tab-rentHike" class="nav-btn min-w-max md:w-full flex items-center p-2 md:p-3 rounded-lg text-sm md:text-base admin-only-tab"><i class="fas fa-tags mr-2 md:mr-3"></i> ভাড়া বৃদ্ধি নোটিশ</button>
         <button onclick="switchTab('loan')" id="tab-loan" class="nav-btn min-w-max md:w-full flex items-center p-2 md:p-3 rounded-lg text-sm md:text-base"><i class="fas fa-hand-holding-usd mr-2 md:mr-3"></i> লোন সেকশন</button>
         <button onclick="switchTab('expense')" id="tab-expense" class="nav-btn min-w-max md:w-full flex items-center p-2 md:p-3 rounded-lg text-sm md:text-base"><i class="fas fa-wallet mr-2 md:mr-3"></i> অন্যান্য খরচ</button>
         <button onclick="switchTab('bank')" id="tab-bank" class="nav-btn min-w-max md:w-full flex items-center p-2 md:p-3 rounded-lg text-sm md:text-base"><i class="fas fa-university mr-2 md:mr-3"></i> ব্যাংকে জমা</button>
@@ -222,6 +223,33 @@
         <div class="max-w-4xl mx-auto bg-white p-5 md:p-6 rounded-2xl shadow-sm" id="tenantListContainer">
             <h3 class="font-bold mb-4 text-center sm:text-left" id="listHeader">ভাড়াটিয়া তালিকা ও কন্ট্রোল</h3>
             <div id="allTenantList" class="space-y-2 text-center text-slate-400 py-6 md:py-10">ফ্ল্যাট সিলেক্ট করলে তালিকা দেখা যাবে</div>
+        </div>
+    </section>
+
+    <!-- নতুন সেকশন: ভাড়া বৃদ্ধি নোটিশ ও ট্র্যাকিং কার্ড -->
+    <section id="rentHikeSec" class="page-content hidden">
+        <div class="max-w-6xl mx-auto">
+            <div class="bg-gradient-to-r from-amber-600 to-orange-600 text-white p-6 rounded-2xl shadow-lg mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h2 class="text-xl md:text-2xl font-bold"><i class="fas fa-tags mr-2"></i>ভাড়া বৃদ্ধি নোটিশ ও কন্ট্রোল কার্ড</h2>
+                    <p class="text-xs md:text-sm text-amber-100 mt-1">প্রতিটি ভাড়াটিয়ার পূর্বের ও নতুন নির্ধারিত ভাড়া সেট করুন, আলাদা নোট লিখুন এবং সরাসরি হোয়াটসঅ্যাপে পাঠান।</p>
+                </div>
+                <div class="bg-white/10 backdrop-blur-md px-4 py-2 rounded-xl text-xs md:text-sm border border-white/20">
+                    এক্টিভ ভাড়াটিয়া: <b id="rentHikeActiveCount" class="bn-num">০</b> জন
+                </div>
+            </div>
+
+            <!-- গ্লোবাল ডিফল্ট নোট টেমপ্লেট সেটিং -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-amber-100 mb-6 admin-only">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-bold text-slate-800 text-sm md:text-base"><i class="fas fa-edit mr-2 text-amber-500"></i>সকল ভাড়াটিয়ার জন্য এক ক্লিকে কমন নোট সেট করুন (ঐচ্ছিক)</h3>
+                    <button onclick="applyGlobalRentHikeNote()" class="bg-amber-500 hover:bg-amber-600 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition shadow">সবার কার্ডে বসান</button>
+                </div>
+                <textarea id="globalHikeNote" placeholder="যেমন: ফ্ল্যাটের আনুসঙ্গিক রক্ষণাবেক্ষণ ও পারিপার্শ্বিক ব্যয় বৃদ্ধির কারণে আগামী মাস থেকে ভাড়া সমন্বয় করা হলো।" class="w-full p-3 border rounded-xl text-sm bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-400 h-16"></textarea>
+            </div>
+
+            <!-- কার্ড গ্রিড -->
+            <div id="rentHikeGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
         </div>
     </section>
 
@@ -665,7 +693,7 @@
                 document.getElementById('mainContent').classList.remove('hidden');
                 applyRoleRestrictions();
                 if(allTenants.length > 0) {
-                    renderDashboard(); renderInvoiceSelect(); renderReportTable(); renderExpenses(); renderBanks(); renderNotices();
+                    renderDashboard(); renderInvoiceSelect(); renderReportTable(); renderExpenses(); renderBanks(); renderNotices(); renderRentHikeList();
                 }
                 fetchData(true);
             } else if (savedRole === 'user') {
@@ -717,7 +745,7 @@
                 
                 // ০ মিলিসেকেন্ডে ক্যাশ থেকে তাৎক্ষণিক রেন্ডার
                 if(allTenants.length > 0) {
-                    renderDashboard(); renderInvoiceSelect(); renderReportTable(); renderExpenses(); renderBanks(); renderNotices();
+                    renderDashboard(); renderInvoiceSelect(); renderReportTable(); renderExpenses(); renderBanks(); renderNotices(); renderRentHikeList();
                 }
                 
                 // ব্যাকগ্রাউন্ডে গুগল শিটের লেটেস্ট ডাটা রিফ্রেশ (কোনো লোডিং স্পিনার ছাড়াই)
@@ -773,7 +801,7 @@
             if (!force && localStorage.getItem('cache_time') && (now - localStorage.getItem('cache_time') < cacheTime)) {
                 loadLocalCache();
                 if(role && role !== 'user') { 
-                    renderDashboard(); renderInvoiceSelect(); renderReportTable(); renderExpenses(); renderBanks(); renderNotices();
+                    renderDashboard(); renderInvoiceSelect(); renderReportTable(); renderExpenses(); renderBanks(); renderNotices(); renderRentHikeList();
                 }
                 return;
             }
@@ -811,7 +839,7 @@
             updateLocalCache();
 
             if(role && role !== 'user') { 
-                renderDashboard(); renderInvoiceSelect(); renderReportTable(); renderExpenses(); renderBanks(); renderNotices();
+                renderDashboard(); renderInvoiceSelect(); renderReportTable(); renderExpenses(); renderBanks(); renderNotices(); renderRentHikeList();
             } else if(role === 'user') {
                 const uData = JSON.parse(localStorage.getItem('userData'));
                 if(uData) renderUserInvoices(uData);
@@ -1473,6 +1501,223 @@
         applyRoleRestrictions();
     }
 
+    // --- নতুন ফিচার: প্রতিটি ভাড়াটিয়ার জন্য আলাদা ভাড়া বৃদ্ধির নোটিশ ও কার্ড লজিক ---
+    function getLatestRentForTenant(tId) {
+        let rIdx = 4;
+        if(allInvoices.length > 1 && !String(allInvoices[1][0]).startsWith('INV-')) rIdx = 3;
+        const lastInv = [...allInvoices].reverse().find(row => String(row[1]).trim() === String(tId).trim());
+        if (lastInv && lastInv[rIdx] !== undefined) return Number(lastInv[rIdx]) || 0;
+        return 0;
+    }
+
+    function calculateHikeDiff(tId) {
+        const oldVal = Number(document.getElementById(`hikeOld_${tId}`)?.value) || 0;
+        const newVal = Number(document.getElementById(`hikeNew_${tId}`)?.value) || 0;
+        const diffSpan = document.getElementById(`hikeDiff_${tId}`);
+        if(diffSpan) {
+            const diff = newVal - oldVal;
+            if(diff > 0) {
+                diffSpan.innerText = `+${toBanglaWord(diff)}/- বৃদ্ধি`;
+                diffSpan.className = "text-[11px] font-bold text-green-700 bg-green-100 px-2 py-0.5 rounded bn-num";
+            } else if(diff === 0) {
+                diffSpan.innerText = `অপরিবর্তিত`;
+                diffSpan.className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded";
+            } else {
+                diffSpan.innerText = `${toBanglaWord(diff)}/- হ্রাস`;
+                diffSpan.className = "text-[11px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded bn-num";
+            }
+        }
+        saveHikeDataLocally(tId);
+    }
+
+    function saveHikeDataLocally(tId) {
+        const oldRent = document.getElementById(`hikeOld_${tId}`)?.value || "";
+        const newRent = document.getElementById(`hikeNew_${tId}`)?.value || "";
+        const effDate = document.getElementById(`hikeEff_${tId}`)?.value || "";
+        const note = document.getElementById(`hikeNote_${tId}`)?.value || "";
+        const obj = { oldRent, newRent, effDate, note };
+        try {
+            localStorage.setItem(`hike_data_${tId}`, JSON.stringify(obj));
+        } catch(e) {}
+    }
+
+    function applyGlobalRentHikeNote() {
+        const globalNote = document.getElementById('globalHikeNote')?.value.trim();
+        if(!globalNote) return alert("কমন নোটের বক্সে কিছু লিখুন!");
+        const activeTenants = allTenants.filter(t => t[7] === 'Active' && String(t[0]).trim() !== 'ID');
+        activeTenants.forEach(t => {
+            const el = document.getElementById(`hikeNote_${t[0]}`);
+            if(el) {
+                el.value = globalNote;
+                saveHikeDataLocally(t[0]);
+            }
+        });
+        alert("সকল সক্রিয় ভাড়াটিয়ার নোটিশে সফলভাবে বসানো হয়েছে!");
+    }
+
+    function renderRentHikeList() {
+        const grid = document.getElementById('rentHikeGrid');
+        if(!grid) return;
+        const activeTenants = allTenants.filter(t => t[7] === 'Active' && String(t[0]).trim() !== 'ID');
+        document.getElementById('rentHikeActiveCount').innerText = toBanglaWord(activeTenants.length);
+
+        if(activeTenants.length === 0) {
+            grid.innerHTML = `<div class="col-span-full text-center py-12 bg-white rounded-2xl text-slate-400">বর্তমানে কোনো সক্রিয় ভাড়াটিয়া নেই।</div>`;
+            return;
+        }
+
+        // ফ্ল্যাট নাম দিয়ে সর্টিং
+        activeTenants.sort((a, b) => {
+            let indexA = FLATS_LIST.indexOf(a[2]);
+            let indexB = FLATS_LIST.indexOf(b[2]);
+            if (indexA === -1) indexA = 999;
+            if (indexB === -1) indexB = 999;
+            return indexA - indexB;
+        });
+
+        const nextMonthName = BN_MONTHS[(new Date().getMonth() + 1) % 12];
+        const nextYear = new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+
+        let html = '';
+        activeTenants.forEach(t => {
+            const tId = t[0];
+            let saved = {};
+            try {
+                saved = JSON.parse(localStorage.getItem(`hike_data_${tId}`) || "{}");
+            } catch(e) {}
+
+            const defaultOldRent = saved.oldRent !== undefined && saved.oldRent !== "" ? saved.oldRent : (getLatestRentForTenant(tId) || "");
+            const defaultNewRent = saved.newRent || "";
+            const defaultEffDate = saved.effDate || `${nextMonthName} ${toBanglaWord(nextYear)}`;
+            const defaultNote = saved.note !== undefined ? saved.note : "";
+
+            const oldNum = Number(defaultOldRent) || 0;
+            const newNum = Number(defaultNewRent) || 0;
+            const diff = newNum - oldNum;
+
+            let diffBadge = `<span id="hikeDiff_${tId}" class="text-[11px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded">অপরিবর্তিত</span>`;
+            if(newNum > 0 && diff > 0) {
+                diffBadge = `<span id="hikeDiff_${tId}" class="text-[11px] font-bold text-green-700 bg-green-100 px-2 py-0.5 rounded bn-num">+${toBanglaWord(diff)}/- বৃদ্ধি</span>`;
+            } else if(newNum > 0 && diff < 0) {
+                diffBadge = `<span id="hikeDiff_${tId}" class="text-[11px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded bn-num">${toBanglaWord(diff)}/- হ্রাস</span>`;
+            }
+
+            html += `
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:shadow-md transition flex flex-col justify-between">
+                <div>
+                    <!-- কার্ড হেডার -->
+                    <div class="flex justify-between items-start border-b border-slate-100 pb-3 mb-4">
+                        <div>
+                            <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-1 rounded-lg">ফ্ল্যাট: ${t[2]}</span>
+                            <h3 class="text-base font-bold text-slate-800 mt-1.5">${t[1]}</h3>
+                            <p class="text-xs text-slate-500"><i class="fas fa-phone-alt mr-1 text-slate-400"></i><span class="bn-num">${toBanglaWord(t[3])}</span></p>
+                        </div>
+                        <div>${diffBadge}</div>
+                    </div>
+
+                    <!-- ভাড়ার ইনপুট বক্স সমূহ -->
+                    <div class="grid grid-cols-2 gap-3 mb-3">
+                        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                            <label class="text-[11px] font-semibold text-slate-500 block mb-1">পূর্বের ভাড়া (৳)</label>
+                            <input type="number" id="hikeOld_${tId}" value="${defaultOldRent}" oninput="calculateHikeDiff('${tId}')" placeholder="যেমন: ৮০০০" class="w-full bg-white border border-slate-200 rounded-lg p-2 text-sm font-bold text-slate-800 outline-none focus:border-blue-500 bn-num">
+                        </div>
+                        <div class="bg-amber-50 p-2.5 rounded-xl border border-amber-200">
+                            <label class="text-[11px] font-semibold text-amber-800 block mb-1">নতুন ভাড়া (৳)</label>
+                            <input type="number" id="hikeNew_${tId}" value="${defaultNewRent}" oninput="calculateHikeDiff('${tId}')" placeholder="যেমন: ৮৫০০" class="w-full bg-white border border-amber-300 rounded-lg p-2 text-sm font-bold text-amber-900 outline-none focus:ring-2 focus:ring-amber-400 bn-num">
+                        </div>
+                    </div>
+
+                    <!-- কার্যকর সময়কাল -->
+                    <div class="mb-3">
+                        <label class="text-[11px] font-semibold text-slate-600 block mb-1"><i class="far fa-calendar-alt mr-1 text-amber-500"></i>কার্যকর মাস / তারিখ</label>
+                        <input type="text" id="hikeEff_${tId}" value="${defaultEffDate}" oninput="saveHikeDataLocally('${tId}')" placeholder="যেমন: জানুয়ারি ২০২৭ হতে কার্যকর" class="w-full p-2 border border-slate-200 rounded-xl text-xs outline-none focus:border-amber-400">
+                    </div>
+
+                    <!-- স্বতন্ত্র নোটিশ / মেসেজ নোট -->
+                    <div class="mb-4">
+                        <label class="text-[11px] font-semibold text-slate-600 block mb-1"><i class="fas fa-sticky-note mr-1 text-amber-500"></i>আলাদা নোট / নোটিশের কারণ (ঐচ্ছিক)</label>
+                        <textarea id="hikeNote_${tId}" oninput="saveHikeDataLocally('${tId}')" placeholder="ভাড়াটিয়ার জন্য বিশেষ কোনো বার্তা থাকলে লিখুন..." class="w-full p-2.5 border border-slate-200 rounded-xl text-xs bg-slate-50 focus:bg-white outline-none focus:ring-1 focus:ring-amber-400 h-16 leading-relaxed"></textarea>
+                    </div>
+                </div>
+
+                <!-- অ্যাকশন বাটন সমূহ -->
+                <div class="space-y-2 pt-2 border-t border-slate-100">
+                    <button onclick="sendRentHikeWhatsApp('${tId}')" class="w-full bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow transition">
+                        <i class="fab fa-whatsapp text-sm"></i>হোয়াটসঅ্যাপে নোটিশ পাঠান
+                    </button>
+                    <button onclick="copyRentHikeMsg('${tId}')" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition">
+                        <i class="far fa-copy"></i>বার্তা কপি করুন
+                    </button>
+                </div>
+            </div>`;
+        });
+
+        grid.innerHTML = html;
+        applyRoleRestrictions();
+    }
+
+    function buildRentHikeMessage(tId) {
+        const t = allTenants.find(x => String(x[0]) === String(tId));
+        if(!t) return null;
+
+        const oldRent = document.getElementById(`hikeOld_${tId}`)?.value.trim() || "০";
+        const newRent = document.getElementById(`hikeNew_${tId}`)?.value.trim() || "০";
+        const effDate = document.getElementById(`hikeEff_${tId}`)?.value.trim() || "আগামী মাস";
+        const note = document.getElementById(`hikeNote_${tId}`)?.value.trim();
+
+        const diff = (Number(newRent) || 0) - (Number(oldRent) || 0);
+        const appUrl = window.location.href.split('#')[0].split('?')[0];
+
+        let msg = `আসসালামু আলাইকুম প্রিয় ${t[1]},\n`;
+        msg += `ফ্ল্যাট: ${t[2]}, স্বপ্নবিলাস।\n\n`;
+        msg += `আশা করি ভালো আছেন। সম্মানিত ভাড়াটিয়া অবগত আছেন যে, বাড়ি ও ফ্ল্যাটের সার্বিক রক্ষণাবেক্ষণ এবং পারিপার্শ্বিক ব্যয় বৃদ্ধির কারণে আপনার ফ্ল্যাট ভাড়া পুনর্নির্ধারণ করা হয়েছে।\n\n`;
+        msg += `📋 *ভাড়া বৃদ্ধির বিবরণ:*\n`;
+        msg += `▫️ ফ্ল্যাট নং: ${t[2]}\n`;
+        msg += `▫️ পূর্বের নির্ধারিত ভাড়া: ${toBanglaWord(oldRent)}/- টাকা\n`;
+        msg += `▫️ নতুন নির্ধারিত ভাড়া: ${toBanglaWord(newRent)}/- টাকা\n`;
+        if(diff > 0) {
+            msg += `▫️ বর্ধিত পরিমাণ: ${toBanglaWord(diff)}/- টাকা\n`;
+        }
+        msg += `🗓️ কার্যকর: ${effDate} হতে\n\n`;
+
+        if(note) {
+            msg += `📝 *বিশেষ নোটিশ/নোট:*\n${note}\n\n`;
+        }
+
+        msg += `অনলাইনে বিস্তারিত দেখতে ভিজিট করুন:\n${appUrl}\n\n`;
+        msg += `আপনার আন্তরিক সহযোগিতা ও সহমর্মিতা একান্ত কাম্য।\nধন্যবাদান্তে,\nস্বপ্নবিলাস কর্তৃপক্ষ`;
+        return msg;
+    }
+
+    function sendRentHikeWhatsApp(tId) {
+        saveHikeDataLocally(tId);
+        const t = allTenants.find(x => String(x[0]) === String(tId));
+        if(!t) return alert("ভাড়াটিয়া পাওয়া যায়নি!");
+
+        const newRent = document.getElementById(`hikeNew_${tId}`)?.value.trim();
+        if(!newRent) {
+            if(!confirm("আপনি নতুন ভাড়া নির্ধারণ করেননি, তবুও কি নোটিশ পাঠাতে চান?")) return;
+        }
+
+        const msg = buildRentHikeMessage(tId);
+        let ph = String(t[3]).trim().replace(/[^0-9]/g, '');
+        if(ph.length === 11 && ph.startsWith('01')) ph = '88' + ph;
+        window.open(`https://wa.me/${ph}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function copyRentHikeMsg(tId) {
+        saveHikeDataLocally(tId);
+        const msg = buildRentHikeMessage(tId);
+        if(!msg) return;
+        if(navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(msg).then(() => {
+                alert("ভাড়া বৃদ্ধি নোটিশ মেসেজ সফলভাবে কপি হয়েছে!");
+            });
+        } else {
+            prompt("নিচের মেসেজটি কপি করে নিন:", msg);
+        }
+    }
+
     function renderReportTable() {
         if(allInvoices.length < 2) return;
         let html = `<table class="w-full text-left border-collapse min-w-[650px]"><thead class="sticky top-0"><tr class="bg-slate-800 text-white text-[11px] md:text-xs"><th class="p-2 border">নাম/ফ্ল্যাট</th><th class="p-2 border">মাস</th><th class="p-2 border text-right">ভাড়া</th><th class="p-2 border text-right">বিদ্যুৎ</th><th class="p-2 border text-right">পানি</th><th class="p-2 border text-right">সার্ভিস</th><th class="p-2 border text-right">বকেয়া</th><th class="p-2 border text-right font-bold">মোট</th><th class="p-2 border text-center admin-only">অ্যাকশন</th></tr></thead><tbody>`;
@@ -1672,6 +1917,10 @@
 
         if(tab !== 'notice') {
             resetNoticeForm();
+        }
+
+        if(tab === 'rentHike') {
+            renderRentHikeList();
         }
     }
 
