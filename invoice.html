@@ -86,7 +86,7 @@
     </style>
     
     <script>
-        if(window.location.search.includes('?t=') || window.location.search.includes('?hike=')) {
+        if(window.location.search.includes('?t=') || window.location.search.includes('?hike=') || window.location.search.includes('?h=')) {
             document.write('<style>#choiceBox { display: none !important; } #loadingText { display: block !important; }</style>');
         }
     </script>
@@ -618,6 +618,30 @@
         } catch(e) {}
     }
 
+    // ভাড়া বৃদ্ধির কম্প্যাক্ট ডিকোড ফাংশন
+    function decodeHikeData(b64) {
+        try {
+            let str = b64.replace(/-/g, '+').replace(/_/g, '/');
+            while (str.length % 4) str += '=';
+            const jsonStr = decodeURIComponent(atob(str).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+            const arr = JSON.parse(jsonStr);
+            return {
+                id: arr[0] || ("RN-" + Date.now().toString().slice(-6)),
+                tId: arr[1] || "",
+                name: arr[2] || "ভাড়াটিয়া",
+                flat: arr[3] || "-",
+                phone: arr[4] || "",
+                oldRent: arr[5] || "০",
+                newRent: arr[6] || "০",
+                effDate: arr[7] || "-",
+                note: arr[8] || "",
+                date: arr[9] || new Date().toISOString()
+            };
+        } catch(e) {
+            return null;
+        }
+    }
+
     window.onload = async () => {
         loadLocalCache();
         autoSetInvoiceMonthYear();
@@ -626,13 +650,14 @@
         const params = new URLSearchParams(window.location.search);
 
         // --- ৩। ভাড়া বৃদ্ধি সংক্রান্ত নোটিশ লিংক ওপেন হলে (০ মিলিসেকেন্ডে সরাসরি নোটিশ প্রদর্শন) ---
-        const isHike = params.get('hike') === '1';
-        if (isHike) {
-            document.getElementById('choiceBox').classList.add('hidden');
-            document.getElementById('loadingText').classList.add('hidden');
-            document.getElementById('authOverlay').classList.add('hidden');
+        const hikeParam = params.get('h');
+        const isOldHike = params.get('hike') === '1';
+        let hikeData = null;
 
-            const hikeData = {
+        if (hikeParam) {
+            hikeData = decodeHikeData(hikeParam);
+        } else if (isOldHike) {
+            hikeData = {
                 id: params.get('hid') || ("RN-" + Date.now().toString().slice(-6)),
                 tId: params.get('tid') || "",
                 name: params.get('name') || "ভাড়াটিয়া",
@@ -644,6 +669,13 @@
                 note: params.get('note') || "",
                 date: params.get('dt') || new Date().toISOString()
             };
+        }
+
+        if (hikeData) {
+            document.getElementById('choiceBox').classList.add('hidden');
+            document.getElementById('loadingText').classList.add('hidden');
+            document.getElementById('authOverlay').classList.add('hidden');
+
             hikeData.diff = (Number(hikeData.newRent) || 0) - (Number(hikeData.oldRent) || 0);
 
             const hikeView = document.getElementById('rentHikeNoticeView');
@@ -1719,21 +1751,27 @@
         return hikeData;
     }
 
+    // ছোট কম্প্যাক্ট ইউআরএল তৈরি করার জন্য অপ্টিমাইজড ফাংশন
     function buildRentHikeLink(hikeData) {
         const appUrl = window.location.href.split('#')[0].split('?')[0];
-        const params = new URLSearchParams();
-        params.set('hike', '1');
-        params.set('hid', hikeData.id);
-        params.set('tid', hikeData.tId);
-        params.set('name', hikeData.name);
-        params.set('flat', hikeData.flat);
-        params.set('ph', hikeData.phone);
-        params.set('old', hikeData.oldRent);
-        params.set('new', hikeData.newRent);
-        params.set('eff', hikeData.effDate);
-        if(hikeData.note) params.set('note', hikeData.note);
-        params.set('dt', hikeData.date);
-        return `${appUrl}?${params.toString()}`;
+        const arr = [
+            hikeData.id || "",
+            hikeData.tId || "",
+            hikeData.name || "",
+            hikeData.flat || "",
+            hikeData.phone || "",
+            hikeData.oldRent || "",
+            hikeData.newRent || "",
+            hikeData.effDate || "",
+            hikeData.note || "",
+            hikeData.date ? hikeData.date.split('T')[0] : ""
+        ];
+        const jsonStr = JSON.stringify(arr);
+        const b64 = btoa(encodeURIComponent(jsonStr).replace(/%([0-9A-F]{2})/g, (_, p1) => String.fromCharCode('0x' + p1)))
+            .replace(/\+/g, '-')
+            .replace(/\//g, '_')
+            .replace(/=+$/, '');
+        return `${appUrl}?h=${b64}`;
     }
 
     function buildRentHikeMessage(hikeData) {
@@ -1802,7 +1840,7 @@
 
     function closeRentHikeView() {
         const params = new URLSearchParams(window.location.search);
-        if(params.get('hike')) { 
+        if(params.get('hike') || params.get('h')) { 
             logout(); 
         } else {
             document.getElementById('rentHikeNoticeView').classList.add('hidden');
