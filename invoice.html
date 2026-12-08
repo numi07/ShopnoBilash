@@ -618,30 +618,6 @@
         } catch(e) {}
     }
 
-    // ভাড়া বৃদ্ধির কম্প্যাক্ট ডিকোড ফাংশন
-    function decodeHikeData(b64) {
-        try {
-            let str = b64.replace(/-/g, '+').replace(/_/g, '/');
-            while (str.length % 4) str += '=';
-            const jsonStr = decodeURIComponent(atob(str).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
-            const arr = JSON.parse(jsonStr);
-            return {
-                id: arr[0] || ("RN-" + Date.now().toString().slice(-6)),
-                tId: arr[1] || "",
-                name: arr[2] || "ভাড়াটিয়া",
-                flat: arr[3] || "-",
-                phone: arr[4] || "",
-                oldRent: arr[5] || "০",
-                newRent: arr[6] || "০",
-                effDate: arr[7] || "-",
-                note: arr[8] || "",
-                date: arr[9] || new Date().toISOString()
-            };
-        } catch(e) {
-            return null;
-        }
-    }
-
     window.onload = async () => {
         loadLocalCache();
         autoSetInvoiceMonthYear();
@@ -649,33 +625,45 @@
 
         const params = new URLSearchParams(window.location.search);
 
-        // --- ৩। ভাড়া বৃদ্ধি সংক্রান্ত নোটিশ লিংক ওপেন হলে (০ মিলিসেকেন্ডে সরাসরি নোটিশ প্রদর্শন) ---
-        const hikeParam = params.get('h');
-        const isOldHike = params.get('hike') === '1';
-        let hikeData = null;
-
-        if (hikeParam) {
-            hikeData = decodeHikeData(hikeParam);
-        } else if (isOldHike) {
-            hikeData = {
-                id: params.get('hid') || ("RN-" + Date.now().toString().slice(-6)),
-                tId: params.get('tid') || "",
-                name: params.get('name') || "ভাড়াটিয়া",
-                flat: params.get('flat') || "-",
-                phone: params.get('ph') || "",
-                oldRent: params.get('old') || "০",
-                newRent: params.get('new') || "০",
-                effDate: params.get('eff') || "-",
-                note: params.get('note') || "",
-                date: params.get('dt') || new Date().toISOString()
-            };
-        }
-
-        if (hikeData) {
+        // --- ৩। অতি সংক্ষিপ্ত ভাড়া বৃদ্ধি নোটিশ লিংক ওপেন হ্যান্ডলার ---
+        const hParam = params.get('h') || params.get('hike');
+        if (hParam) {
             document.getElementById('choiceBox').classList.add('hidden');
+            
+            // যদি ক্যাশে ভাড়াটিয়া ডাটা না থাকে তবে সার্ভার থেকে নিয়ে আসা
+            let user = null;
+            if (allTenants.length > 0) {
+                user = allTenants.find(t => String(t[0]) === String(hParam)) || 
+                       allTenants.find(t => String(t[2]).toUpperCase() === String(hParam).toUpperCase() && t[7] === 'Active');
+            }
+
+            if (!user) {
+                document.getElementById('loadingText').classList.remove('hidden');
+                await fetchData(true);
+                document.getElementById('loadingText').classList.add('hidden');
+                user = allTenants.find(t => String(t[0]) === String(hParam)) || 
+                       allTenants.find(t => String(t[2]).toUpperCase() === String(hParam).toUpperCase() && t[7] === 'Active');
+            }
+
             document.getElementById('loadingText').classList.add('hidden');
             document.getElementById('authOverlay').classList.add('hidden');
 
+            const nextMonthName = BN_MONTHS[(new Date().getMonth() + 1) % 12];
+            const nextYear = new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+            const defaultEff = `${nextMonthName} ${toBanglaWord(nextYear)}`;
+
+            const hikeData = {
+                id: "RN-" + (user ? user[2].replace(/[^a-zA-Z0-9]/g, '') : "NOTICE"),
+                tId: user ? user[0] : hParam,
+                name: user ? user[1] : (params.get('name') || "সম্মানিত ভাড়াটিয়া"),
+                flat: user ? user[2] : (params.get('flat') || hParam),
+                phone: user ? user[3] : (params.get('ph') || ""),
+                oldRent: params.get('o') || params.get('old') || "০",
+                newRent: params.get('n') || params.get('new') || "০",
+                effDate: params.get('e') || params.get('eff') || defaultEff,
+                note: params.get('nt') || params.get('note') || "",
+                date: params.get('dt') || new Date().toISOString()
+            };
             hikeData.diff = (Number(hikeData.newRent) || 0) - (Number(hikeData.oldRent) || 0);
 
             const hikeView = document.getElementById('rentHikeNoticeView');
@@ -1733,7 +1721,7 @@
         const note = document.getElementById(`hikeNote_${tId}`)?.value.trim() || "";
 
         let cleanFlat = t[2].replace(/[^a-zA-Z0-9]/g, '');
-        let uniqueHikeId = "RN-" + Date.now().toString().slice(-6) + "-" + cleanFlat;
+        let uniqueHikeId = "RN-" + cleanFlat;
 
         const hikeData = {
             id: uniqueHikeId,
@@ -1751,27 +1739,18 @@
         return hikeData;
     }
 
-    // ছোট কম্প্যাক্ট ইউআরএল তৈরি করার জন্য অপ্টিমাইজড ফাংশন
+    // একদম ছোট ও প্রফেশনাল শর্ট লিংক জেনারেটর
     function buildRentHikeLink(hikeData) {
         const appUrl = window.location.href.split('#')[0].split('?')[0];
-        const arr = [
-            hikeData.id || "",
-            hikeData.tId || "",
-            hikeData.name || "",
-            hikeData.flat || "",
-            hikeData.phone || "",
-            hikeData.oldRent || "",
-            hikeData.newRent || "",
-            hikeData.effDate || "",
-            hikeData.note || "",
-            hikeData.date ? hikeData.date.split('T')[0] : ""
-        ];
-        const jsonStr = JSON.stringify(arr);
-        const b64 = btoa(encodeURIComponent(jsonStr).replace(/%([0-9A-F]{2})/g, (_, p1) => String.fromCharCode('0x' + p1)))
-            .replace(/\+/g, '-')
-            .replace(/\//g, '_')
-            .replace(/=+$/, '');
-        return `${appUrl}?h=${b64}`;
+        const params = new URLSearchParams();
+        
+        params.set('h', hikeData.flat); // মাত্র ২-৩ অক্ষরের ফ্ল্যাট কোড (যেমন A-1)
+        if (hikeData.oldRent && hikeData.oldRent !== "০") params.set('o', hikeData.oldRent);
+        if (hikeData.newRent && hikeData.newRent !== "০") params.set('n', hikeData.newRent);
+        if (hikeData.effDate) params.set('e', hikeData.effDate);
+        if (hikeData.note) params.set('nt', hikeData.note);
+        
+        return `${appUrl}?${params.toString()}`;
     }
 
     function buildRentHikeMessage(hikeData) {
@@ -1792,7 +1771,7 @@
         }
 
         msg += `📄 *অনলাইন নোটিশ ও পিডিএফ কপি:*\n`;
-        msg += `নিচের লিংকে ক্লিক করে আপনার নোটিশের বিস্তারিত তথ্য দেখতে ও পিডিএফ কপি ডাউনলোড করতে পারবেন:\n${hikeLink}\n\n`;
+        msg += `${hikeLink}\n\n`;
         msg += `আপনার আন্তরিক সহযোগিতা ও সহমর্মিতা একান্ত কাম্য।\nধন্যবাদান্তে,\nস্বপ্নবিলাস কর্তৃপক্ষ`;
         return msg;
     }
