@@ -86,7 +86,7 @@
     </style>
     
     <script>
-        if(window.location.search.includes('?t=') || window.location.search.includes('?hike=') || window.location.search.includes('?h=')) {
+        if(window.location.search.includes('?t=') || window.location.search.includes('?i=') || window.location.search.includes('?inv=') || window.location.search.includes('?hike=') || window.location.search.includes('?h=')) {
             document.write('<style>#choiceBox { display: none !important; } #loadingText { display: block !important; }</style>');
         }
     </script>
@@ -630,7 +630,6 @@
         if (hParam) {
             document.getElementById('choiceBox').classList.add('hidden');
             
-            // যদি ক্যাশে ভাড়াটিয়া ডাটা না থাকে তবে সার্ভার থেকে নিয়ে আসা
             let user = null;
             if (allTenants.length > 0) {
                 user = allTenants.find(t => String(t[0]) === String(hParam)) || 
@@ -673,73 +672,100 @@
             return;
         }
 
-        // ইনভয়েস লিংক চেক
+        // --- ৪। অতি সংক্ষিপ্ত ইনভয়েস লিংক চেক (নতুন শর্ট লিংক ?i= এবং পূর্বের ?t= উভয়ের ফুল সাপোর্ট) ---
+        const invIdParam = params.get('i') || params.get('inv');
         const tIdParam = params.get('t');
-        const monthParam = params.get('m');
-        const yearParam = params.get('y');
+        let monthParam = params.get('m');
+        let yearParam = params.get('y');
         
-        if(tIdParam && monthParam && yearParam) {
+        if (invIdParam || (tIdParam && monthParam && yearParam)) {
             document.getElementById('choiceBox').classList.add('hidden');
             
             let inv = null;
             let user = null;
             
-            const cacheKey = `cached_inv_${tIdParam}_${monthParam}_${yearParam}`;
-            const cachedDirect = localStorage.getItem(cacheKey);
-            if (cachedDirect) {
-                try {
-                    const parsed = JSON.parse(cachedDirect);
-                    inv = parsed.inv;
-                    user = parsed.user;
-                } catch(err) {}
+            // ১। দ্রুত লোকাল ক্যাশ চেক
+            if (invIdParam) {
+                const cachedDirect = localStorage.getItem(`cached_inv_${invIdParam}`);
+                if (cachedDirect) {
+                    try {
+                        const parsed = JSON.parse(cachedDirect);
+                        inv = parsed.inv;
+                        user = parsed.user;
+                    } catch(err) {}
+                }
+            } else if (tIdParam && monthParam && yearParam) {
+                const cacheKey = `cached_inv_${tIdParam}_${monthParam}_${yearParam}`;
+                const cachedDirect = localStorage.getItem(cacheKey);
+                if (cachedDirect) {
+                    try {
+                        const parsed = JSON.parse(cachedDirect);
+                        inv = parsed.inv;
+                        user = parsed.user;
+                    } catch(err) {}
+                }
             }
 
+            // ২। অলরেডি লোডেড মেমোরি থেকে ম্যাচ করা
             if (!inv && allInvoices.length > 0 && allTenants.length > 0) {
-                const engYear = toEngDigits(yearParam);
-                inv = [...allInvoices].reverse().find(row => {
-                    const rowData = row.join('==='); 
-                    return rowData.includes(tIdParam) && rowData.includes(monthParam) && (rowData.includes(yearParam) || rowData.includes(engYear));
-                });
-                if(inv) user = allTenants.find(t => t.some(cell => String(cell) === String(tIdParam)));
+                if (invIdParam) {
+                    inv = [...allInvoices].reverse().find(row => String(row[0]).trim() === String(invIdParam).trim());
+                    if (inv) user = allTenants.find(t => String(t[0]).trim() === String(inv[1]).trim());
+                } else {
+                    let searchMonth = monthParam;
+                    if (!isNaN(monthParam) && Number(monthParam) >= 1 && Number(monthParam) <= 12) {
+                        searchMonth = BN_MONTHS[Number(monthParam) - 1];
+                    }
+                    const engYear = toEngDigits(yearParam);
+                    const bnYear = toBanglaWord(yearParam);
+                    inv = [...allInvoices].reverse().find(row => {
+                        const rowData = row.join('==='); 
+                        return rowData.includes(tIdParam) && 
+                               (rowData.includes(searchMonth) || rowData.includes(monthParam)) && 
+                               (rowData.includes(yearParam) || rowData.includes(engYear) || rowData.includes(bnYear));
+                    });
+                    if(inv) user = allTenants.find(t => t.some(cell => String(cell) === String(tIdParam)));
+                }
+            }
+
+            // ৩। যদি ক্যাশ বা মেমোরিতে না থাকে, সার্ভার থেকে ডাটা লোড করা
+            if (!inv || !user) {
+                document.getElementById('loadingText').classList.remove('hidden');
+                await fetchData(true);
+                document.getElementById('loadingText').classList.add('hidden');
+                
+                if (invIdParam) {
+                    inv = [...allInvoices].reverse().find(row => String(row[0]).trim() === String(invIdParam).trim());
+                    if (inv) user = allTenants.find(t => String(t[0]).trim() === String(inv[1]).trim());
+                } else {
+                    let searchMonth = monthParam;
+                    if (!isNaN(monthParam) && Number(monthParam) >= 1 && Number(monthParam) <= 12) {
+                        searchMonth = BN_MONTHS[Number(monthParam) - 1];
+                    }
+                    const engYear = toEngDigits(yearParam);
+                    const bnYear = toBanglaWord(yearParam);
+                    inv = [...allInvoices].reverse().find(row => {
+                        const rowData = row.join('==='); 
+                        return rowData.includes(tIdParam) && 
+                               (rowData.includes(searchMonth) || rowData.includes(monthParam)) && 
+                               (rowData.includes(yearParam) || rowData.includes(engYear) || rowData.includes(bnYear));
+                    });
+                    if(inv) user = allTenants.find(t => t.some(cell => String(cell) === String(tIdParam)));
+                }
             }
 
             if(inv && user) {
-                document.getElementById('loadingText').classList.add('hidden');
                 document.getElementById('authOverlay').classList.add('hidden');
                 document.getElementById('directInvoiceView').classList.remove('hidden');
                 document.getElementById('directInvoiceView').classList.add('flex');
                 let rentIdx = 4, elecIdx = 5, waterIdx = 6, srvIdx = 7, advIdx = 8, dueIdx = 9, totalIdx = 10;
                 if(!String(inv[0]).startsWith('INV-')) { rentIdx=3; elecIdx=4; waterIdx=5; srvIdx=6; advIdx=7; dueIdx=8; totalIdx=9; }
                 renderBeautifulInvoice(inv, user, 'directInvoiceContainer', rentIdx, elecIdx, waterIdx, srvIdx, advIdx, dueIdx, totalIdx);
-                fetchData(true);
-            } else {
-                document.getElementById('loadingText').classList.remove('hidden');
-                await fetchData(true);
-                document.getElementById('loadingText').classList.add('hidden');
-                const engYear = toEngDigits(yearParam);
-                inv = [...allInvoices].reverse().find(row => {
-                    const rowData = row.join('==='); 
-                    return rowData.includes(tIdParam) && rowData.includes(monthParam) && (rowData.includes(yearParam) || rowData.includes(engYear));
-                });
-                if(inv) {
-                    user = allTenants.find(t => t.some(cell => String(cell) === String(tIdParam)));
-                    if(user) {
-                        try {
-                            localStorage.setItem(cacheKey, JSON.stringify({ inv, user }));
-                        } catch(e) {}
-                        document.getElementById('authOverlay').classList.add('hidden');
-                        document.getElementById('directInvoiceView').classList.remove('hidden');
-                        document.getElementById('directInvoiceView').classList.add('flex');
-                        let rentIdx = 4, elecIdx = 5, waterIdx = 6, srvIdx = 7, advIdx = 8, dueIdx = 9, totalIdx = 10;
-                        if(!String(inv[0]).startsWith('INV-')) { rentIdx=3; elecIdx=4; waterIdx=5; srvIdx=6; advIdx=7; dueIdx=8; totalIdx=9; }
-                        renderBeautifulInvoice(inv, user, 'directInvoiceContainer', rentIdx, elecIdx, waterIdx, srvIdx, advIdx, dueIdx, totalIdx);
-                    } else { alert("ভাড়াটিয়ার তথ্য পাওয়া যায়নি!"); logout(); }
-                } else { 
-                    document.getElementById('authOverlay').classList.add('hidden');
-                    document.getElementById('directInvoiceView').classList.remove('hidden');
-                    document.getElementById('directInvoiceView').classList.add('flex');
-                    document.getElementById('invoiceNotFoundContainer').classList.remove('hidden');
-                }
+            } else { 
+                document.getElementById('authOverlay').classList.add('hidden');
+                document.getElementById('directInvoiceView').classList.remove('hidden');
+                document.getElementById('directInvoiceView').classList.add('flex');
+                document.getElementById('invoiceNotFoundContainer').classList.remove('hidden');
             }
             return;
         }
@@ -1202,7 +1228,15 @@
         const year = inv[3];
         
         const appUrl = window.location.href.split('#')[0].split('?')[0];
-        const invLink = `${appUrl}?t=${t[0]}&m=${month}&y=${year}`;
+        
+        // অতি সংক্ষিপ্ত ও ক্লিন ইনভয়েস লিংক
+        let invLink = `${appUrl}?i=${inv[0]}`;
+        if (!String(inv[0]).startsWith('INV-')) {
+            const mNum = BN_MONTHS.indexOf(month) + 1;
+            const engY = toEngDigits(year);
+            invLink = `${appUrl}?t=${t[0]}&m=${mNum > 0 ? mNum : month}&y=${engY}`;
+        }
+
         const msg = `আসসালামু আলাইকুম প্রিয় ${t[1]},\nআপনার ${month} ${year} মাসের বাসা ভাড়ার ইনভয়েস তৈরি হয়েছে।\nমোট বিল: ${toBanglaWord(total)}/-\nবিকাশ/নগদ: ${toBanglaWord(BKASH_NO)}\n*বিকাশ/নগদে পেমেন্ট করলে অবশ্যই ক্যাশ আউট খরচ সহ ভাড়া পরিশোধ করতে হবে।*\n\nঅনলাইনে ইনভয়েস দেখতে ও পিডিএফ ডাউনলোড করতে নিচের লিংকে ক্লিক করুন:\n${invLink}\n\nঅনুগ্রহ করে ১০ তারিখের মধ্যে পরিশোধ করুন। "পানির সঠিক ব্যবহার নিশ্চিত করুন, অপচয় রোধে সচেতন হোন।" ধন্যবাদ।\nস্বপ্নবিলাস`;
         
         let ph = String(t[3]).trim().replace(/[^0-9]/g, '');
@@ -1233,8 +1267,9 @@
         const invoiceObj = [uniqueInvId, t[0], month, year, rent, elec, water, service, adv, due, total, existingDate];
         const tenantObj = allTenants.find(x => String(x[0]) === String(t[0])) || [t[0], t[2], "", t[1]];
         try {
-            const cacheKey = `cached_inv_${t[0]}_${month}_${year}`;
-            localStorage.setItem(cacheKey, JSON.stringify({ inv: invoiceObj, user: tenantObj }));
+            // আইডি এবং সাধারণ ফরম্যাট দুইটাতেই ক্যাশে রাখা হচ্ছে
+            localStorage.setItem(`cached_inv_${uniqueInvId}`, JSON.stringify({ inv: invoiceObj, user: tenantObj }));
+            localStorage.setItem(`cached_inv_${t[0]}_${month}_${year}`, JSON.stringify({ inv: invoiceObj, user: tenantObj }));
         } catch(err) {}
 
         await fetch(SCRIPT_URL, { 
@@ -1259,7 +1294,8 @@
         alert(isEditing ? "ইনভয়েস সফলভাবে আপডেট হয়েছে!" : "ইনভয়েস সংরক্ষিত হয়েছে!");
 
         const appUrl = window.location.href.split('#')[0].split('?')[0];
-        const invLink = `${appUrl}?t=${t[0]}&m=${month}&y=${year}`;
+        // অতি সংক্ষেপ ও ক্লিন ইনভয়েস শর্ট লিংক
+        const invLink = `${appUrl}?i=${uniqueInvId}`;
         const msg = `আসসালামু আলাইকুম প্রিয় ${t[2]},\nআপনার ${month} ${year} মাসের বাসা ভাড়ার ইনভয়েস ${isEditing ? 'আপডেট' : 'তৈরি'} হয়েছে।\nমোট বিল: ${toBanglaWord(total)}/-\nবিকাশ/নগদ: ${toBanglaWord(BKASH_NO)}\n*বিকাশ/নগদে পেমেন্ট করলে অবশ্যই ক্যাশ আউট খরচ সহ ভাড়া পরিশোধ করতে হবে।*\n\nঅনলাইনে ইনভয়েস দেখতে ও পিডিএফ ডাউনলোড করতে নিচের লিংকে ক্লিক করুন:\n${invLink}\n\nঅনুগ্রহ করে ১০ তারিখের মধ্যে পরিশোধ করুন। "পানির সঠিক ব্যবহার নিশ্চিত করুন, অপচয় রোধে সচেতন হোন।" ধন্যবাদ।\nস্বপ্নবিলাস`;
         
         let ph = String(t[1]).trim().replace(/[^0-9]/g, '');
@@ -1552,7 +1588,7 @@
         applyRoleRestrictions();
     }
 
-    // --- ৪। প্রতিটি ভাড়াটিয়ার জন্য আলাদা ভাড়া বৃদ্ধির নোটিশ ও কার্ড লজিক ---
+    // --- ৫। প্রতিটি ভাড়াটিয়ার জন্য আলাদা ভাড়া বৃদ্ধির নোটিশ ও কার্ড লজিক ---
     function getLatestRentForTenant(tId) {
         let rIdx = 4;
         if(allInvoices.length > 1 && !String(allInvoices[1][0]).startsWith('INV-')) rIdx = 3;
@@ -1739,12 +1775,12 @@
         return hikeData;
     }
 
-    // একদম ছোট ও প্রফেশনাল শর্ট লিংক জেনারেটর
+    // একদম ছোট ও প্রফেশনাল শর্ট লিংক জেনারেটর (ভাড়া বৃদ্ধি)
     function buildRentHikeLink(hikeData) {
         const appUrl = window.location.href.split('#')[0].split('?')[0];
         const params = new URLSearchParams();
         
-        params.set('h', hikeData.flat); // মাত্র ২-৩ অক্ষরের ফ্ল্যাট কোড (যেমন A-1)
+        params.set('h', hikeData.flat);
         if (hikeData.oldRent && hikeData.oldRent !== "০") params.set('o', hikeData.oldRent);
         if (hikeData.newRent && hikeData.newRent !== "০") params.set('n', hikeData.newRent);
         if (hikeData.effDate) params.set('e', hikeData.effDate);
@@ -1828,7 +1864,7 @@
         }
     }
 
-    // --- ৫। ভাড়া বৃদ্ধি নোটিশের আকর্ষণীয় ও ফুল ডিটেইলস কার্ড / প্রিন্টেবল পিডিএফ রেন্ডারার ---
+    // --- ৬। ভাড়া বৃদ্ধি নোটিশের আকর্ষণীয় ও ফুল ডিটেইলস কার্ড / প্রিন্টেবল পিডিএফ রেন্ডারার ---
     function renderBeautifulRentHikeNotice(hike, containerId) {
         const container = document.getElementById(containerId);
         if(!container) return;
@@ -2001,7 +2037,7 @@
 
     function closeInvoiceView() {
         const params = new URLSearchParams(window.location.search);
-        if(params.get('t')) { 
+        if(params.get('t') || params.get('i') || params.get('inv')) { 
             logout(); 
         } else {
             document.getElementById('directInvoiceView').classList.add('hidden');
